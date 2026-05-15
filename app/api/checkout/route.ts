@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-
-export async function POST(req: Request) {
+export async function POST() {
   try {
-    const { plan } = await req.json();
-    const isYearly = plan === "yearly";
+    const secretKey = process.env.STRIPE_SECRET_KEY;
+
+    if (!secretKey) {
+      return NextResponse.json(
+        { error: "Missing STRIPE_SECRET_KEY" },
+        { status: 500 }
+      );
+    }
+
+    const stripe = new Stripe(secretKey);
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -16,27 +22,23 @@ export async function POST(req: Request) {
           price_data: {
             currency: "eur",
             product_data: {
-              name: isYearly
-                ? "TARGET IPTV Yearly Activation"
-                : "TARGET IPTV Lifetime Activation",
+              name: "TARGET IPTV Lifetime App Activation",
+              description: "App license only. IPTV content is not included.",
             },
-            unit_amount: isYearly ? 500 : 1500,
+            unit_amount: 1500,
           },
           quantity: 1,
         },
       ],
-      metadata: {
-        plan: isYearly ? "yearly" : "lifetime",
-        product: "target_iptv_activation",
-      },
-      success_url: "http://localhost:3000/success?session_id={CHECKOUT_SESSION_ID}",
-      cancel_url: `http://localhost:3000/checkout?plan=${plan}`,
+      success_url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://target-iptv-web.vercel.app"}/success`,
+      cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://target-iptv-web.vercel.app"}/checkout?plan=lifetime`,
     });
 
     return NextResponse.json({ url: session.url });
   } catch (error) {
+    console.error(error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Stripe checkout failed" },
+      { error: "Stripe checkout failed" },
       { status: 500 }
     );
   }
