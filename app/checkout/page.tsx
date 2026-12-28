@@ -1,51 +1,77 @@
-"use client";
+import type { Metadata } from "next";
+import Link from "next/link";
+import CheckoutForm from "./checkout-form";
 
-export default function CheckoutPage() {
-  async function handleCheckout() {
-    const response = await fetch("/api/checkout", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ plan: "lifetime" }),
-    });
+export const metadata: Metadata = {
+  title: "Secure App Activation",
+  description: "Choose a yearly or lifetime Target IPTV Player app activation.",
+  robots: { index: false, follow: false },
+};
 
-    const data = await response.json();
+export type ActivationPlan = "yearly" | "lifetime";
 
-    if (!response.ok) {
-      alert(data.error || "Checkout failed");
-      return;
-    }
+const appDownloadUrl = process.env.NEXT_PUBLIC_APP_DOWNLOAD_URL ?? "/contact";
 
-    window.location.href = data.url;
-  }
+const plans = {
+  yearly: {
+    label: "Yearly app activation",
+    price: 5,
+    duration: "365 days",
+    description: "Fixed one-year app entitlement with no automatic renewal.",
+  },
+  lifetime: {
+    label: "Lifetime app activation",
+    price: 15,
+    duration: "Lifetime",
+    description: "One-time app entitlement for the registered activation device.",
+  },
+} satisfies Record<ActivationPlan, { label: string; price: number; duration: string; description: string }>;
+
+function readPlan(value: string | string[] | undefined): ActivationPlan {
+  const selected = Array.isArray(value) ? value[0] : value;
+  return selected === "yearly" || selected === "annual" ? "yearly" : "lifetime";
+}
+
+function readText(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+}
+
+function Brand() {
+  return <span className="brand"><span className="brand__mark" aria-hidden="true"><span /></span><span className="brand__copy"><strong>TARGET</strong><small>IPTV PLAYER</small></span></span>;
+}
+
+export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ plan?: string | string[]; device?: string | string[]; claim?: string | string[] }> }) {
+  const parameters = await searchParams;
+  const plan = readPlan(parameters.plan);
+  const selected = plans[plan];
+  const initialDeviceKey = readText(parameters.device).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const initialClaimToken = readText(parameters.claim);
 
   return (
-    <main className="min-h-screen bg-black text-white flex items-center justify-center px-6">
-      <section className="w-full max-w-2xl rounded-[32px] border border-white/10 bg-zinc-950 p-10">
-        <a href="/" className="text-red-400 font-semibold">
-          ← Back to home
-        </a>
+    <main className="subpage-shell">
+      <div className="subpage-wrap">
+        <div className="subpage-topbar"><Link href="/"><Brand /></Link><Link className="back-link" href="/#pricing">← Back to pricing</Link></div>
+        <div className="checkout-layout">
+          <section className="checkout-card">
+            <span className="subpage-card__eyebrow">SECURE APP CHECKOUT</span>
+            <h1>Activate your player.</h1>
+            <p>Open this checkout from Target IPTV Player. After Stripe confirms payment, the linked app checks and installs its license automatically.</p>
+            <CheckoutForm plan={plan} label={selected.label} price={selected.price} initialDeviceKey={initialDeviceKey} initialClaimToken={initialClaimToken} appDownloadUrl={appDownloadUrl} />
+          </section>
 
-        <h1 className="mt-8 text-5xl font-black">TARGET IPTV Checkout</h1>
-
-        <div className="mt-10 rounded-3xl border border-white/10 bg-black p-8">
-          <h2 className="text-2xl font-bold">Lifetime App Activation</h2>
-
-          <p className="mt-6 text-5xl font-black text-red-500">€15</p>
-
-          <p className="mt-5 text-white/70">
-            App license only. IPTV content is not included.
-          </p>
-
-          <button
-            onClick={handleCheckout}
-            className="mt-8 w-full rounded-2xl bg-red-600 px-6 py-4 font-bold text-white hover:bg-red-700"
-          >
-            Continue to Stripe
-          </button>
+          <aside className="order-card" aria-label="Order summary">
+            <div className="order-plan"><div><small>SELECTED PLAN</small><h2>{selected.label}</h2></div><div className="order-price"><span>€</span>{selected.price}</div></div>
+            <ul className="order-list">
+              <li><span aria-hidden="true">✓</span><span>{selected.duration} of Target IPTV Player access</span></li>
+              <li><span aria-hidden="true">✓</span><span>{selected.description}</span></li>
+              <li><span aria-hidden="true">✓</span><span>Payment is processed securely by Stripe</span></li>
+              <li><span aria-hidden="true">✓</span><span>Your playlists, servers and media remain separate</span></li>
+            </ul>
+            <div className="notice-box"><span aria-hidden="true">!</span><p><strong>App license only</strong>No IPTV subscription, playlist, channels, movies or series are included in this purchase.</p></div>
+            <div className="secure-note"><span aria-hidden="true">◇</span><span>Activation is bound to the Device Key entered at checkout. Check it carefully before paying.</span></div>
+          </aside>
         </div>
-      </section>
+      </div>
     </main>
   );
 }
